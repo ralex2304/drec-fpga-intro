@@ -160,16 +160,17 @@ def multiply_fp16_accumulate(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return c
 
 
-def generate(count: int, seed: int):
+def generate(count: int, seed: int, ratio: int):
     rng = np.random.default_rng(seed)
 
     # Small finite values reduce the chance of overflow in the FP16 reference.
     a_matrices = rng.uniform(-2.0, 2.0, (count, SIZE, SIZE)).astype(np.float16)
-    b_matrices = rng.uniform(-2.0, 2.0, (count, SIZE, SIZE)).astype(np.float16)
+    b_matrices = rng.uniform(-2.0, 2.0, ((count + ratio - 1) // ratio, SIZE, SIZE)).astype(np.float16)
 
-    c_matrices = np.stack(
-        [multiply_fp16_accumulate(a, b) for a, b in zip(a_matrices, b_matrices)]
-    )
+    c_matrices = np.stack([
+        multiply_fp16_accumulate(a, b_matrices[i // ratio])
+        for i, a in enumerate(a_matrices)
+    ])
 
     return a_matrices, b_matrices, c_matrices
 
@@ -199,13 +200,20 @@ def main() -> None:
         "-o", "--output-dir", type=Path, default=Path("."),
         help="output directory (default: current directory)",
     )
+    parser.add_argument(
+        "-r", "--ratio", type=int, default=1,
+        help="b matrix repeat ratio",
+    )
     args = parser.parse_args()
 
     if args.num_matrices <= 0:
         parser.error("--num-matrices must be positive")
 
+    if args.ratio < 1:
+        parser.error("--ratio must be >= 1")
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    a, b, c = generate(args.num_matrices, args.seed)
+    a, b, c = generate(args.num_matrices, args.seed, args.ratio)
 
     write_vectors(args.output_dir / "a.mem", a, "rows")
     write_vectors(args.output_dir / "b.mem", b, "columns")

@@ -49,8 +49,8 @@ end
 endgenerate
 
 generate
-for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_sa_horizontal
-    for (genvar j = 0; j < SIZE; j = j + 1) begin : gen_sa_vertical
+for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_sa_vertical
+    for (genvar j = 0; j < SIZE; j = j + 1) begin : gen_sa_horizontal
         pe #(
             .WIDTH(WIDTH)
          ) u_pe (

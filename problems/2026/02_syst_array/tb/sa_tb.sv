@@ -5,7 +5,9 @@ module sa_tb;
 localparam WIDTH = 16;
 localparam SIZE = 4;
 
-localparam NUM_TESTS = 1000;
+localparam NUM_TESTS = `NUM_TESTS;
+// 1 - b,a,b,a...; 2 - b,a,a,b,a,a...
+localparam B_SKIP_RATIO = `B_SKIP_RATIO;
 
 bit clk = 1'b0;
 
@@ -33,27 +35,38 @@ initial begin
     $readmemh("c.mem", c_rows);
 end
 
+logic b_start_ready;
 logic i_b_start;
-logic i_ab_vld; assign i_ab_vld = 1'b1;
+logic i_ab_vld;
 logic [WIDTH*SIZE-1:0] i_ab;
 logic o_c_vld;
 logic [WIDTH*SIZE-1:0] o_c;
 
-logic b_written;
-logic [$clog2(NUM_TESTS*SIZE)-1:0] a_row_num, b_col_num, c_row_num;
+integer b_skip_cnt;
 
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-        b_written <= 1'b0;
-    end else if ((a_row_num % SIZE == 0) && (b_col_num % SIZE == 0)) begin
-        b_written <= !b_written;
+        b_skip_cnt <= 0;
+    end else if (b_start_ready && (b_skip_cnt == B_SKIP_RATIO)) begin
+        b_skip_cnt <= 0;
+    end else if (b_start_ready) begin
+        b_skip_cnt <= b_skip_cnt + 1;
     end
 end
+
+always_ff @(posedge clk) begin
+    i_ab_vld <= $urandom_range(0, 1);
+end
+
+logic [$clog2(NUM_TESTS*SIZE)-1:0] a_row_num, b_col_num, c_row_num;
+
+logic b_skip;
+assign b_skip = (b_skip_cnt != 0);
 
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         a_row_num <= '0;
-    end else if ((a_row_num % SIZE != 0) || (b_col_num % SIZE == 0 && b_written)) begin
+    end else if (((a_row_num % SIZE != 0) || (b_col_num % SIZE == 0 && b_skip)) && i_ab_vld) begin
         a_row_num <= a_row_num + 1;
     end
 end
@@ -61,15 +74,19 @@ end
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         b_col_num <= '0;
-    end else if (b_col_num % SIZE != 0 || (a_row_num % SIZE == 0 && !b_written)) begin
+    end else if ((b_col_num % SIZE != 0 || (a_row_num % SIZE == 0 && !b_skip)) && i_ab_vld) begin
         b_col_num <= b_col_num + 1;
     end
 end
 
-assign i_b_start = (b_col_num % SIZE == 0) && (a_row_num % SIZE == 0) && !b_written;
+assign b_start_ready = (b_col_num % SIZE == 0) && (a_row_num % SIZE == 0) && i_ab_vld;
+
+assign i_b_start = (b_skip_cnt == 0) && !b_skip && b_start_ready;
 
 always_comb begin
-    if (i_b_start || (b_col_num % SIZE != 0)) begin
+    if (!i_ab_vld) begin
+        i_ab = 'X;
+    end else if (i_b_start || (b_col_num % SIZE != 0)) begin
         i_ab = b_cols[b_col_num];
     end else begin
         i_ab = a_rows[a_row_num];
@@ -106,6 +123,7 @@ always_ff @(posedge clk) begin
             $display("[FAIL] c_row_num = %d.", c_row_num);
             $display("Expected %h", c_rows[c_row_num]);
             $display("got      %h", o_c);
+            $finish;
         end
     end
 end

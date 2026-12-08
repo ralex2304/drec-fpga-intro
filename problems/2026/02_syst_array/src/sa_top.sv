@@ -60,11 +60,11 @@ generate
 for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_b_we_regs
     sr #(
         .WIDTH(0),
-        .DEPTH(SIZE-i-1)
+        .DEPTH(i)
      ) u_sr_b_we (
         .clk   (clk),
         .rst_n (rst_n),
-        .i_vld (i_ab_vld && b_column_we[i]),
+        .i_vld (i_ab_vld && b_column_we[SIZE-i-1]),
         .i_data(),
         .o_vld (sa_b_we[i]),
         .o_data()
