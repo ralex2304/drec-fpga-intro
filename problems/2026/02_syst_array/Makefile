@@ -1,13 +1,14 @@
-TOP_TB_NAME := sa_dummy_tb
+TOP_TB_NAME := sa_tb
 
-TB_LIST := src/sa_dummy_tb.sv
+TB_LIST := tb/sa_tb.sv
 
 RTL_LIST :=  \
 	src/pe.sv \
 	src/sr.sv \
 	src/sa_core.sv \
 	src/sa_top.sv \
-	src/delay_line.sv \
+	../../2025/01_fp16/fp16add.v \
+	../../2025/01_fp16/fp16mul.v \
 
 VCD_FILE := dump.vcd
 
