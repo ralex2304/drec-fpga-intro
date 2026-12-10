@@ -36,8 +36,8 @@ initial begin
 end
 
 logic b_start_ready;
-logic i_b_start;
-logic i_ab_vld;
+logic b_start;
+logic ab_vld;
 logic [WIDTH*SIZE-1:0] i_ab;
 logic o_c_vld;
 logic [WIDTH*SIZE-1:0] o_c;
@@ -55,7 +55,7 @@ always_ff @(posedge clk or negedge rst_n) begin
 end
 
 always_ff @(posedge clk) begin
-    i_ab_vld <= $urandom_range(0, 1);
+    ab_vld <= $urandom_range(0, 1);
 end
 
 logic [$clog2(NUM_TESTS*SIZE)-1:0] a_row_num, b_col_num, c_row_num;
@@ -66,7 +66,7 @@ assign b_skip = (b_skip_cnt != 0);
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         a_row_num <= '0;
-    end else if (((a_row_num % SIZE != 0) || (b_col_num % SIZE == 0 && b_skip)) && i_ab_vld) begin
+    end else if (((a_row_num % SIZE != 0) || (b_col_num % SIZE == 0 && b_skip)) && ab_vld) begin
         a_row_num <= a_row_num + 1;
     end
 end
@@ -74,22 +74,25 @@ end
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         b_col_num <= '0;
-    end else if ((b_col_num % SIZE != 0 || (a_row_num % SIZE == 0 && !b_skip)) && i_ab_vld) begin
+    end else if ((b_col_num % SIZE != 0 || (a_row_num % SIZE == 0 && !b_skip)) && ab_vld) begin
         b_col_num <= b_col_num + 1;
     end
 end
 
-assign b_start_ready = (b_col_num % SIZE == 0) && (a_row_num % SIZE == 0) && i_ab_vld;
+assign b_start_ready = (b_col_num % SIZE == 0) && (a_row_num % SIZE == 0) && ab_vld;
 
-assign i_b_start = (b_skip_cnt == 0) && !b_skip && b_start_ready;
+assign b_start = (b_skip_cnt == 0) && !b_skip && b_start_ready;
+
+assign i_a_vld = ab_vld && !(b_start || (b_col_num % SIZE != 0));
+assign i_b_vld = ab_vld &&  (b_start || (b_col_num % SIZE != 0));
 
 always_comb begin
-    if (!i_ab_vld) begin
-        i_ab = 'X;
-    end else if (i_b_start || (b_col_num % SIZE != 0)) begin
+    if (i_b_vld) begin
         i_ab = b_cols[b_col_num];
-    end else begin
+    end else if (i_a_vld) begin
         i_ab = a_rows[a_row_num];
+    end else begin
+        i_ab = 'X;
     end
 end
 
@@ -99,8 +102,8 @@ sa_top #(
  ) sa_top (
     .clk      (clk),
     .rst_n    (rst_n),
-    .i_b_start(i_b_start),
-    .i_ab_vld (i_ab_vld),
+    .i_a_vld  (i_a_vld),
+    .i_b_vld  (i_b_vld),
     .i_ab     (i_ab),
     .o_c_vld  (o_c_vld),
     .o_c      (o_c)

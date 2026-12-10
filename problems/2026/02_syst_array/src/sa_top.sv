@@ -5,9 +5,8 @@ module sa_top #(
     input  logic clk,
     input  logic rst_n,
 
-    input  logic                        i_b_start,
-
-    input  logic                        i_ab_vld,
+    input  logic                        i_a_vld,
+    input  logic                        i_b_vld,
     input  logic [SIZE-1:0][WIDTH-1:0]  i_ab,
 
     output logic                        o_c_vld,
@@ -23,22 +22,19 @@ logic [SIZE-1:0] sa_b_we;
 logic             sa_c_vld [SIZE];
 logic [WIDTH-1:0] sa_c     [SIZE];
 
-assign b_column_we[0] = i_b_start;
+assign b_column_we[0] = i_b_vld && !(|b_column_we[SIZE-1:1]);
 
 generate
 for (genvar i = 1; i < SIZE; i = i + 1) begin : gen_b_column_we_reg
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             b_column_we[i] <= 1'b0;
-        end else if (i_ab_vld) begin
+        end else if (i_b_vld) begin
             b_column_we[i] <= b_column_we[i-1];
         end
     end
 end
 endgenerate
-
-logic a_vld;
-assign a_vld = i_ab_vld && !(|b_column_we);
 
 generate
 for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_in_regs
@@ -48,7 +44,7 @@ for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_in_regs
      ) u_sr_input (
         .clk   (clk),
         .rst_n (rst_n),
-        .i_vld (a_vld),
+        .i_vld (i_a_vld),
         .i_data(i_ab[i]),
         .o_vld (sa_a_vld[i]),
         .o_data(sa_ab[i])
@@ -64,7 +60,7 @@ for (genvar i = 0; i < SIZE; i = i + 1) begin : gen_b_we_regs
      ) u_sr_b_we (
         .clk   (clk),
         .rst_n (rst_n),
-        .i_vld (i_ab_vld && b_column_we[SIZE-i-1]),
+        .i_vld (i_b_vld && b_column_we[SIZE-i-1]),
         .i_data(),
         .o_vld (sa_b_we[i]),
         .o_data()
