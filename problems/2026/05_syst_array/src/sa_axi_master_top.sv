@@ -3,7 +3,7 @@ module sa_axi_master_top #(
     parameter WIDTH = 16,
 
     parameter C_FIFO_SIZE    = 8,
-    parameter A_OUTSTAND_NUM = 1024,
+    parameter A_OUTSTAND_NUM = 1023,
 
     parameter ADDR_WIDTH = 40,
     parameter ID_WIDTH   = 1,

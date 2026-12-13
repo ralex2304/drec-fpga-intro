@@ -2,7 +2,7 @@ module sa_axi_master #(
     parameter SIZE  = 4,
     parameter WIDTH = 16,
 
-    parameter A_OUTSTAND_NUM = 1024,
+    parameter A_OUTSTAND_NUM = 1023,
 
     parameter ADDR_WIDTH = 40,
     parameter ID_WIDTH   = 1,
@@ -80,8 +80,8 @@ logic a_fire, b_fire;
 
 logic outstanding_b;
 logic outstanding_r_overflow;
-logic [$clog2(A_OUTSTAND_NUM)-1:0] outstanding_a_r, outstanding_a_r_next;
-logic [$clog2(A_OUTSTAND_NUM)-1:0] outstanding_a_before_b;
+logic [$clog2(A_OUTSTAND_NUM+1)-1:0] outstanding_a_r, outstanding_a_r_next;
+logic [$clog2(A_OUTSTAND_NUM+1)-1:0] outstanding_a_before_b;
 
 logic ar_axi_fire, aw_axi_fire, a_ar_axi_fire, b_ar_axi_fire, r_axi_fire, w_axi_fire;
 logic r_incoming_b;
@@ -213,7 +213,8 @@ always_ff @(posedge clk or negedge rst_n) begin
     end
 end
 
-assign outstanding_r_overflow = (outstanding_a_r == A_OUTSTAND_NUM-1) && !(r_axi_fire && m_rlast);
+assign outstanding_r_overflow = (outstanding_a_r == A_OUTSTAND_NUM) &&
+                                !(r_axi_fire && m_rlast && !r_incoming_b);
 
 assign r_incoming_b = (outstanding_a_before_b == 0) && outstanding_b;
 
