@@ -74,8 +74,8 @@ localparam [3:0] ARCACHE_NORMAL_NON_CACHEABLE_BUFFERABLE     = 4'b0011;
 localparam [3:0] AWCACHE_NORMAL_NON_CACHEABLE_NON_BUFFERABLE = 4'b0010;
 localparam [2:0] PROT_DATA_NON_SECURE_UNPRIVELEGED = 3'b010;
 
-logic [ADDR_WIDTH-1:0] a_addr, c_addr;
-logic a_vld, c_vld;
+logic [ADDR_WIDTH-1:0] a_addr, b_addr, c_addr;
+logic a_vld, b_vld, c_vld;
 logic a_fire, b_fire;
 
 logic outstanding_b;
@@ -95,8 +95,8 @@ assign m_arlen     = SIZE-1;
 assign m_arburst   = BURST_INCR;
 assign m_arcache   = ARCACHE_NORMAL_NON_CACHEABLE_BUFFERABLE;
 assign m_arprot    = PROT_DATA_NON_SECURE_UNPRIVELEGED;
-assign m_araddr    = b_fire ? i_b_addr : (a_vld ? a_addr : i_a_addr);
-assign m_arvalid   = b_fire || a_fire || a_vld;
+assign m_araddr    = b_fire ? i_b_addr : (b_vld ? b_addr : (a_vld ? a_addr : i_a_addr));
+assign m_arvalid   = b_fire || b_vld || a_fire || a_vld;
 assign m_arid      = '0;
 assign ar_axi_fire = m_arvalid && m_arready;
 
@@ -151,6 +151,17 @@ end
 
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
+        b_vld  <= 1'b0;
+    end else if (b_fire && !m_arready) begin
+        b_vld  <= 1'b1;
+        b_addr <= i_b_addr;
+    end else if (ar_axi_fire) begin
+        b_vld  <= 1'b0;
+    end
+end
+
+always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
         c_vld  <= 1'b0;
     end else if (a_fire && !m_awready) begin
         c_vld  <= 1'b1;
@@ -161,10 +172,10 @@ always_ff @(posedge clk or negedge rst_n) begin
 end
 
 assign a_ar_axi_fire = ar_axi_fire && (a_fire || a_vld);
-assign b_ar_axi_fire = ar_axi_fire && b_fire;
+assign b_ar_axi_fire = ar_axi_fire && (b_fire || b_vld);
 
-assign o_a_rdy = !outstanding_r_overflow && !a_vld && !c_vld;
-assign o_b_rdy = !outstanding_r_overflow && !a_vld && !c_vld && !outstanding_b && m_arready;
+assign o_a_rdy = !outstanding_r_overflow && !a_vld && !b_vld && !c_vld;
+assign o_b_rdy = !outstanding_r_overflow && !a_vld && !b_vld && !c_vld && !outstanding_b;
 
 assign a_fire = i_a_start && o_a_rdy;
 assign b_fire = i_b_start && o_b_rdy;
