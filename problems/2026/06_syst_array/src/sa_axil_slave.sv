@@ -91,58 +91,51 @@ end
 
 logic a_start_stall, b_start_stall, start_stall;
 
-logic [2:0] ar_sel, ar_reg_sel;
-logic ar_reg_vld;
-logic ar_reg_correct;
+logic [2:0] ar_sel;
+logic ar_correct;
 
 logic [2:0] aw_sel;
 logic aw_correct;
-logic aw_w_reg_vld;
-logic aw_reg_correct;
 
 logic ar_fire, r_fire, aw_w_fire, b_fire;
 
-assign s_arready = !ar_reg_vld || r_fire;
-assign ar_sel    = s_araddr[$clog2(DATA_WIDTH/8)+:$clog2(REG_COUNT)];
-assign ar_fire   = s_arvalid && s_arready;
+assign s_arready  = !s_rvalid || r_fire;
+assign ar_sel     = s_araddr[$clog2(DATA_WIDTH/8)+:$clog2(REG_COUNT)];
+assign ar_fire    = s_arvalid && s_arready;
+assign ar_correct = !(|s_araddr[$clog2(DATA_WIDTH/8)-1:0]) && (ar_sel < REG_COUNT);
 
-assign s_rvalid = ar_reg_vld;
-assign s_rresp  = ar_reg_correct ? 2'b00 : 2'b10;
-assign s_rdata  = rd_regs[ar_reg_sel];
-assign r_fire   = s_rvalid && s_rready;
+assign r_fire = s_rvalid && s_rready;
 
-assign s_awready  = (!aw_w_reg_vld || b_fire) && !start_stall && s_wvalid;
+assign s_awready  = (!s_bvalid || b_fire) && !start_stall && s_wvalid;
 assign aw_sel     = s_awaddr[$clog2(DATA_WIDTH/8)+:$clog2(REG_COUNT)];
 assign aw_correct = !(|s_awaddr[$clog2(DATA_WIDTH/8)-1:0]) && (aw_sel < REG_COUNT);
 
-assign s_wready  = (!aw_w_reg_vld || b_fire) && !start_stall && s_awvalid;
+assign s_wready  = (!s_bvalid || b_fire) && !start_stall && s_awvalid;
 
 assign aw_w_fire = s_awvalid && s_awready && s_wvalid && s_wready;
 
-assign s_bresp  = aw_reg_correct ? 2'b00 : 2'b10;
-assign s_bvalid = aw_w_reg_vld;
 assign b_fire   = s_bvalid && s_bready;
 
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-        ar_reg_vld <= 1'b0;
+        s_rvalid <= 1'b0;
     end else if (ar_fire) begin
-        ar_reg_vld     <= 1'b1;
-        ar_reg_sel     <= ar_sel;
-        ar_reg_correct <= !(|s_araddr[$clog2(DATA_WIDTH/8)-1:0]) && (ar_sel < REG_COUNT);
+        s_rvalid <= 1'b1;
+        s_rdata  <= rd_regs[ar_sel];
+        s_rresp  <= ar_correct ? 2'b00 : 2'b10;
     end else if (r_fire) begin
-        ar_reg_vld <= 1'b0;
+        s_rvalid <= 1'b0;
     end
 end
 
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-        aw_w_reg_vld   <= 1'b0;
+        s_bvalid <= 1'b0;
     end else if (aw_w_fire) begin
-        aw_w_reg_vld   <= 1'b1;
-        aw_reg_correct <= aw_correct;
+        s_bvalid <= 1'b1;
+        s_bresp  <= aw_correct ? 2'b00 : 2'b10;
     end else if (b_fire) begin
-        aw_w_reg_vld   <= 1'b0;
+        s_bvalid <= 1'b0;
     end
 end
 
@@ -163,7 +156,7 @@ always_ff @(posedge clk or negedge rst_n) begin
 end
 
 assign a_start_stall = s_awvalid && s_wvalid && aw_correct && (aw_sel == 0) && (s_wstrb[1] && s_wdata[8]  && a_start_next == 1'b1);
-assign b_start_stall = s_awvalid && s_wvalid && aw_correct && (aw_sel == 0) && (s_wstrb[3] && s_wdata[14] && b_start_next == 1'b1);
+assign b_start_stall = s_awvalid && s_wvalid && aw_correct && (aw_sel == 0) && (s_wstrb[3] && s_wdata[24] && b_start_next == 1'b1);
 assign start_stall   = a_start_stall || b_start_stall;
 
 always_ff @(posedge clk) begin
