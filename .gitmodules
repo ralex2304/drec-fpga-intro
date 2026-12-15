@@ -1,0 +1,4 @@
+[submodule "problems/2026/07_qemu_muldev/drec-fpga-intro-qemu"]
+	path = problems/2026/07_qemu_muldev/drec-fpga-intro-qemu
+	url = git@github.com:ralex2304/drec-fpga-intro-qemu.git
+	branch = drec-fpga-intro-master
